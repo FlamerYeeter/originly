@@ -90,6 +90,17 @@ export async function approvePiPayment(paymentId) {
   });
   if (!res.ok) {
     const body = await res.text();
+    let responseBody;
+    try {
+      responseBody = JSON.parse(body);
+    } catch (parseError) {
+      if (!(parseError instanceof SyntaxError)) {
+        throw parseError;
+      }
+    }
+    if (responseBody?.error === "already_approved") {
+      return responseBody.payment;
+    }
     throw new Error(`Pi approve failed (status ${res.status}): ${body}`);
   }
   return res.json();

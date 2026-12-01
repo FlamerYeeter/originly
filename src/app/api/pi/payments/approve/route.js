@@ -16,6 +16,7 @@ export async function POST(request) {
     return NextResponse.json({ ok: false, error: "Too many requests." }, { status: 429 });
   }
 
+  let stage = "verify_firebase_user";
   try {
     // Require an authenticated Firebase user
     const decoded = await verifyFirebaseIdToken(request);
@@ -23,13 +24,16 @@ export async function POST(request) {
       return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
     }
 
+    stage = "parse_payment_request";
     const { paymentId } = await request.json();
     if (!paymentId) {
       return NextResponse.json({ ok: false, error: "Missing paymentId." }, { status: 400 });
     }
 
     // Fetch the payment from Pi servers (source of truth) and validate the product/amount.
+    stage = "fetch_pi_payment";
     const payment = await getPiPayment(paymentId);
+    stage = "resolve_pi_account";
     const expectedPiUid = await getExpectedPiUid(decoded);
     if (!expectedPiUid) {
       return NextResponse.json(
@@ -59,14 +63,19 @@ export async function POST(request) {
       );
     }
 
+    if (payment?.status?.developer_approved === true) {
+      return NextResponse.json({ ok: true });
+    }
+
     // Approve with Pi servers
+    stage = "approve_pi_payment";
     await approvePiPayment(paymentId);
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error("Pi approve route error:", error);
+    console.error("Pi approve route error:", { stage, error });
     return NextResponse.json(
-      { ok: false, error: "Payment approval failed." },
+      { ok: false, error: "Payment approval failed.", stage },
       { status: 500 }
     );
   }

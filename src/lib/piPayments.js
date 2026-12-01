@@ -86,7 +86,8 @@ export async function payForIdeaSubmission() {
           });
           if (!res.ok) {
             const body = await res.json().catch(() => ({}));
-            reject(new Error(body.error || "Payment approval failed."));
+            const stage = typeof body.stage === "string" ? ` (${body.stage})` : "";
+            reject(new Error(`${body.error || "Payment approval failed."}${stage}`));
           }
         } catch (err) {
           reject(err);
