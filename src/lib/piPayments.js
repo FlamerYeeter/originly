@@ -118,7 +118,15 @@ export async function payForIdeaSubmission() {
       },
 
       onError: (error, payment) => {
-        reject(new Error(error?.message || "Payment failed."));
+        const status = error?.status || error?.response?.status;
+        const message = error?.message || "";
+        if (status === 404 || /status code 404/i.test(message)) {
+          const apiError = error?.response?.data?.error;
+          const details = typeof apiError === "string" && apiError ? `: ${apiError}` : "";
+          reject(new Error(`Pi payment request returned 404${details}${details ? "" : "."}`));
+          return;
+        }
+        reject(new Error(message || "Payment failed."));
       },
     });
   });
